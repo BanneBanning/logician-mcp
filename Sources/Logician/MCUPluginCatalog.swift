@@ -184,14 +184,16 @@ extension MCUController {
     /// actually looked at, and that the catalog may be longer.
     static let browseEntryCap = 700
 
-    /// The wall clock a fruitless search gets. Set to what the old
-    /// 500-message cap actually cost (15.3 s measured), which buys parity on
-    /// both counts at once: a plug-in that is simply not installed fails in
-    /// about the time it used to, and the ~390 entries a paced walk covers in
-    /// 15 s is about what 500 unpaced messages reached — so nothing that was
-    /// findable becomes unfindable. Whatever stops the search, the message says
-    /// which bound it hit and how much of the catalog it got through.
-    static let browseSearchBudget: TimeInterval = 15
+    /// The wall clock a fruitless search gets. The old 15-second budget
+    /// reached only 224 entries on Logic 12.4 (2026-11-27), stopping partway
+    /// through the installed UA catalog. Allow a longer paced walk while
+    /// retaining the entry cap, wrap detection and verified confirmation.
+    /// Whatever stops the search, the refusal names the bound it hit.
+    static let browseSearchBudget: TimeInterval = 60
+
+    /// Instrument catalogs retain their existing default deadline; increasing
+    /// the audio-effect search budget must not lengthen instrument searches.
+    static let browseInstrumentSearchBudget: TimeInterval = 15
 
     /// How far short of a cached ordinal a jump deliberately stops, in entries.
     /// Zero, and deliberately: the error in an ordinal can only be downward
@@ -227,7 +229,7 @@ extension MCUController {
 
     /// The wall clock a backward walk to the No Plug-in boundary gets.
     ///
-    /// Twice `browseSearchBudget`, because it bounds something different. An
+    /// Independent of `browseSearchBudget`, because it bounds something different. An
     /// add's budget bounds a search for an entry that may not exist at all; a
     /// removal's destination provably DOES exist, at ordinal 0, and the
     /// distance to it is the removed plug-in's own ordinal — so the walk always

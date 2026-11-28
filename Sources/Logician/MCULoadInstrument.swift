@@ -552,7 +552,7 @@ extension MCUController {
         }
 
         let entryCap = min(max(maxSteps, 1), 5000)
-        let budget = browseSearchBudget * Double(entryCap) / Double(browseEntryCap)
+        let budget = browseInstrumentSearchBudget * Double(entryCap) / Double(browseEntryCap)
         let searchDeadline = Date().addingTimeInterval(budget)
         var entries: [String] = []
         var observed: [InstrumentCatalogMap.Entry] = []

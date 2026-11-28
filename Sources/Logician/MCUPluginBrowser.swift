@@ -5,6 +5,30 @@ import LogicMCUBridge
 
 extension MCUController {
 
+    static func refreshMismatchedInsertCells(
+        initial: [String], axNames: [String], refresh: () throws -> [String]?
+    ) rethrows -> [String]? {
+        guard pluginListAgreesWithAX(mcuCells: initial, axNames: axNames) == false else {
+            return initial
+        }
+        return try refresh()
+    }
+
+    /// A SELECT can leave the channel name painted into a PL cell (observed
+    /// on Logic 12.4, 2026-11-27). Repaint once without selecting again; never
+    /// discard an unexpected cell or weaken the independent AX check.
+    static func browserInsertCells(logic: LogicAccessibility, trackName: String) throws -> [String]? {
+        guard let initial = try pluginInsertNames() else { return nil }
+        let axNames = (try? logic.insertPluginNames(trackName: trackName)) ?? []
+        return try refreshMismatchedInsertCells(initial: initial, axNames: axNames) {
+            debugLog("browserInsertCells: repainting mismatched insert row \(initial)")
+            exitToPan()
+            let refreshed = try pluginInsertNames()
+            debugLog("browserInsertCells: repainted row \(refreshed ?? [])")
+            return refreshed
+        }
+    }
+
     /// Why the last plug-in browser call came back `nil` — i.e. "the MCU route
     /// is not available, try the other plane" — in words.
     ///
@@ -212,7 +236,7 @@ extension MCUController {
         // Prove the surface is pointed at the intended strip BEFORE the view
         // that cannot name it is entered (see selectChannelVerified).
         try selectChannelVerified(channel: channel, expectedName: trackName)
-        guard let inserts = try pluginInsertNames() else { return nil }
+        guard let inserts = try browserInsertCells(logic: logic, trackName: trackName) else { return nil }
         let listEvidence = try verifyPluginListStrip(
             inserts: inserts, logic: logic, trackName: trackName
         )
@@ -842,7 +866,7 @@ extension MCUController {
             return nil
         }
         try selectChannelVerified(channel: channel, expectedName: trackName)
-        guard let inserts = try pluginInsertNames() else { return nil }
+        guard let inserts = try browserInsertCells(logic: logic, trackName: trackName) else { return nil }
         let listEvidence = try verifyPluginListStrip(
             inserts: inserts, logic: logic, trackName: trackName
         )
