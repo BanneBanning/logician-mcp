@@ -1,6 +1,14 @@
 # Changelog
 
 ## 1.0.0 — unreleased
+- Audio-effect catalog searches allow up to 60 seconds of paced browsing instead of 15,
+  retaining the 700-entry cap and verified name check before confirmation.
+  This gives large Audio Unit installations more time to reach later entries.
+- Plug-in add/remove refresh the insert display once when it disagrees with
+  Accessibility. On Logic 12.4, selecting a channel can leave its name painted
+  into an empty insert cell; the browser no longer mistakes that stale text
+  for an extra plug-in. A fresh list must still pass the independent check
+  before any insertion or removal.
 
 - Homebrew installs the project-template resource bundle alongside the executable.
   Installer guidance uses the supported setup steps, checks link failures, and
