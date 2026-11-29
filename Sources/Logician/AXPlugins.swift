@@ -56,7 +56,7 @@ extension LogicAccessibility {
     }
 
     @discardableResult
-    func chooseFromPluginMenu(pluginName: String, format: String) throws -> String {
+    func chooseFromPluginMenu(pluginName: String, format: String, requireFormat: Bool = false) throws -> String {
         // Look FIRST, then every 25 ms: the press that opened this menu is
         // not answered until the menu is DOWN again, so by the time control
         // reaches here the menu is up (measured 8/8 at ~30 ms on the setting
@@ -89,15 +89,23 @@ extension LogicAccessibility {
             let options = children(of: submenu).filter {
                 !stringAttribute($0, kAXTitleAttribute as String).isEmpty
             }
-            if let requested = options.first(where: {
-                stringAttribute($0, kAXTitleAttribute as String)
-                    .localizedCaseInsensitiveCompare(format) == .orderedSame
-            }) {
-                target = requested
-            } else if let fallback = options.first {
-                target = fallback
+            let titles = options.map { stringAttribute($0, kAXTitleAttribute as String) }
+            do {
+                if let chosen = try PluginInsertionFormat.choice(
+                    requested: format, available: titles, required: requireFormat
+                ), let index = titles.firstIndex(of: chosen) {
+                    target = options[index]
+                }
+            } catch {
+                dismissPopupMenus()
+                throw error
             }
             chosenFormat = stringAttribute(target, kAXTitleAttribute as String)
+        } else if requireFormat {
+            dismissPopupMenus()
+            throw LogicianError.invalidArguments(
+                "The plug-in menu exposes no format submenu to verify '\(format)'. Nothing was selected."
+            )
         }
         // AXPress on items inside closed submenus is a silent no-op in Logic's
         // custom chooser (verified 2026-08-25); drive the menu like a mouse
@@ -174,7 +182,8 @@ extension LogicAccessibility {
         trackName: String,
         trackNumber: Int?,
         pluginName: String,
-        format: String
+        format: String,
+        requireFormat: Bool = false
     ) throws -> [String: Any] {
         _ = try selectTrack(trackName: trackName, trackNumber: trackNumber, expectedProjectPath: nil)
         let strip = try inspectorStrip(named: trackName)
@@ -208,7 +217,9 @@ extension LogicAccessibility {
             // judge here and always was.
             pressOpeningTrackingMenu(appendSlot)
         }
-        let chosenFormat = try chooseFromPluginMenu(pluginName: pluginName, format: format)
+        let chosenFormat = try chooseFromPluginMenu(
+            pluginName: pluginName, format: format, requireFormat: requireFormat
+        )
 
         // The new insert lands in the first empty slot, which is not
         // necessarily last (e.g. instrument-adjacent slots follow it), so
@@ -236,7 +247,7 @@ extension LogicAccessibility {
             )
         }
         let newWindow = try pollNewWindow(before: windowsBefore)
-        return [
+        var result: [String: Any] = [
             "success": true,
             "verified": true,
             "state": "plugin_added",
@@ -249,6 +260,15 @@ extension LogicAccessibility {
             "write_route": "insert_menu_navigation",
             "note": "Logic may open the plugin window automatically; close it with logic_close_plugin if unwanted."
         ]
+        if requireFormat {
+            result["verified_scope"] = "insert_added"
+            result["format_scope"] = "selected_menu_item"
+            result["instance_format_verified"] = false
+            result["warning"] = "The new insert was verified by count and plug-in name."
+                + " The format field reports the selected menu item; the instantiated"
+                + " format was not independently read back. Confirm it in Logic before relying on it."
+        }
+        return result
     }
 
     func removePlugin(
