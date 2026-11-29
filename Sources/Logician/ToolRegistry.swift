@@ -1708,8 +1708,8 @@ extension MCPServer {
                         "track_name": ["type": "string"],
                         "track_number": ["type": "integer"],
                         "plugin_name": ["type": "string", "description": "Menu title of the plugin, e.g. 'Gain', 'Channel EQ', 'Decapitator'."],
-                        "format": ["type": "string", "description": "Channel format submenu item when offered, default 'Stereo'."],
-                        "allow_mouse": ["type": "boolean", "description": "Permit the Accessibility chooser fallback, which moves the pointer. Default false (data-driven MCU browser only)."],
+                        "format": ["type": "string", "description": "Require an exact insert-menu format such as 'Stereo' or 'Dual Mono'. Requires allow_mouse: true and uses the Accessibility menu directly; refuses if the format is not exposed. The result verifies insert addition and reports the selected menu format separately; it does not independently verify the instantiated format. Omit to use the MCU browser first, which cannot guarantee the instance format."],
+                        "allow_mouse": ["type": "boolean", "description": "Permit the Accessibility chooser, which moves the pointer. With format, uses that chooser directly. Default false (data-driven MCU browser only)."],
                         "expected_project_path": MCPServer.expectedProjectPathRefuseProperty
                     ],
                     "required": ["track_name", "plugin_name"],

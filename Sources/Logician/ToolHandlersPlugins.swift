@@ -91,12 +91,25 @@ extension MCPServer {
 
     func handleAddPlugin(_ arguments: [String: Any]) throws -> Any {
         let payload: Any
+        let useMenu = try PluginInsertionFormat.useMenu(
+            format: arguments["format"] as? String,
+            allowMouse: arguments["allow_mouse"] as? Bool == true
+        )
         // MCU plugin browser first (mouse-free); the AX chooser needs
         // the physical mouse for hover navigation, so it only runs
         // when explicitly allowed.
         _ = try selectStripTarget(
             arguments, expectedProjectPath: arguments["expected_project_path"] as? String
         )
+        if useMenu {
+            return try logic.addPlugin(
+                trackName: requiredString("track_name", in: arguments),
+                trackNumber: arguments["track_number"] as? Int,
+                pluginName: requiredString("plugin_name", in: arguments),
+                format: requiredString("format", in: arguments),
+                requireFormat: true
+            )
+        }
         if var viaBrowser = try MCUController.addPluginViaBrowser(
             pluginName: requiredString("plugin_name", in: arguments),
             logic: logic,

@@ -1173,9 +1173,9 @@ Add a plugin to a track's first empty insert slot — mouse-free via the Mackie 
 
 Parameters:
 
-  - `allow_mouse` (boolean): Permit the Accessibility chooser fallback, which moves the pointer. Default false (data-driven MCU browser only).
+  - `allow_mouse` (boolean): Permit the Accessibility chooser, which moves the pointer. With format, uses that chooser directly. Default false (data-driven MCU browser only).
   - `expected_project_path` (string): Refuse unless this is the open project.
-  - `format` (string): Channel format submenu item when offered, default 'Stereo'.
+  - `format` (string): Require an exact insert-menu format such as 'Stereo' or 'Dual Mono'. Requires allow_mouse: true and uses the Accessibility menu directly; refuses if the format is not exposed. The result verifies insert addition and reports the selected menu format separately; it does not independently verify the instantiated format. Omit to use the MCU browser first, which cannot guarantee the instance format.
   - `plugin_name` (string) **(required)**: Menu title of the plugin, e.g. 'Gain', 'Channel EQ', 'Decapitator'.
   - `track_name` (string) **(required)**
   - `track_number` (integer)

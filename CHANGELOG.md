@@ -1,6 +1,12 @@
 # Changelog
 
 ## 1.0.0 — unreleased
+- An explicit plug-in `format` with `allow_mouse: true` uses the insert menu
+  directly, so Stereo can be selected instead of an unintended Dual Mono
+  instance. An unavailable format or missing pointer permission refuses
+  before selecting a plug-in; the MCU path no longer silently ignores it.
+  Results distinguish verified insert addition from the selected menu format;
+  instantiated-format readback remains unverified and is reported explicitly.
 
 - Homebrew installs the project-template resource bundle alongside the executable.
   Installer guidance uses the supported setup steps, checks link failures, and
