@@ -313,6 +313,31 @@ extension MCUController {
         return true
     }
 
+    /// Logic 13 shows a bypassed, unavailable insert as "*--". It is occupied.
+    /// Require independent bypass evidence, a single placeholder, and a
+    /// corroborating ordered chain. Never infer a physical slot from AX.
+    static func confirmsBypassedPlaceholder(
+        cells: [String], names: [String], bypassed: [Bool]
+    ) -> Bool {
+        let placeholder = MCULCDStrings.bypassMarker + MCULCDStrings.emptySlot
+        let occupied = cells.map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && $0 != MCULCDStrings.emptySlot }
+        guard names.count == occupied.count, names.count == bypassed.count,
+              occupied.filter({ $0 == placeholder }).count == 1,
+              bypassed.filter({ $0 }).count == 1,
+              Set(occupied).count >= 3 else { return false }
+        // On the observed strip the occupied AX groups run bottom to top.
+        for (index, cell) in occupied.reversed().enumerated() {
+            if cell == placeholder {
+                guard bypassed[index] else { return false }
+            } else {
+                guard !bypassed[index], !cell.hasPrefix(MCULCDStrings.bypassMarker),
+                      lcdAbbreviationPlausible(track: names[index], lcd: cell) else { return false }
+            }
+        }
+        return true
+    }
+
     /// Does an Accessibility insert name refer to the plugin that was asked
     /// for? Separate from `lcdAbbreviationPlausible`, which is calibrated for
     /// the surface's 6-character LCD grid and rejects anything shorter — a

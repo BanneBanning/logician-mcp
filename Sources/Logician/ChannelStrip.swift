@@ -410,6 +410,26 @@ enum ChannelStrip {
         var reading = ChannelStripReading()
         reading.childCount = children.count
 
+        // Logic can publish either group/knob pairs or a run of destinations
+        // followed by the corresponding knobs in order. Only pair complete
+        // runs of adjacent eligible groups. Never infer a send from its name.
+        func candidate(_ child: StripChild) -> Bool {
+            child.role == "AXGroup" && child.slotKind == nil
+                && !child.description.isEmpty && !child.description.contains("automation")
+        }
+        func knob(_ child: StripChild) -> Bool {
+            child.role == "AXSlider" && child.description == "send knob"
+        }
+        var sendKnobs: [Int: StripChild] = [:]
+        for start in children.indices where knob(children[start]) {
+            guard start > 0, !knob(children[start - 1]) else { continue }
+            let count = children[start...].prefix(while: knob).count
+            guard start >= count, children[(start - count)..<start].allSatisfy(candidate) else { continue }
+            for offset in 0..<count {
+                sendKnobs[start - count + offset] = children[start + offset]
+            }
+        }
+
         for (index, child) in children.enumerated() {
             switch child.slotKind {
             case .output:
@@ -465,20 +485,11 @@ enum ChannelStrip {
                child.description.contains("automation") {
                 reading.automationMode = mode
             }
-            // An occupied plugin slot is an AXGroup whose description is the
-            // plugin's displayed name and which is neither the automation
-            // group nor a send. Sends are told apart by the `send knob` slider
-            // that FOLLOWS them (measured: `AXGroup "Bus 2"` then
-            // `AXSlider desc "send knob" vdesc "-9,0"`).
-            if child.role == "AXGroup", child.slotKind == nil,
-               !child.description.isEmpty,
-               !child.description.contains("automation") {
-                let next = index + 1 < children.count ? children[index + 1] : nil
-                if next?.description == "send knob" {
+            if candidate(child) {
+                if let slider = sendKnobs[index] {
                     reading.sends.append(Send(
                         destination: child.description,
-                        level: next?.valueDescription.isEmpty == false
-                            ? next?.valueDescription : next?.value
+                        level: slider.valueDescription.isEmpty ? slider.value : slider.valueDescription
                     ))
                 } else {
                     reading.plugins.append(child.description)

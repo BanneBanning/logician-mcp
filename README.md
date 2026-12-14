@@ -59,6 +59,8 @@ A healthy Logic connection does not prove that audio reaches the model. If the a
 
 It also supports levels, pan, routing, sends, plugins, regions, MIDI composition, automation and project management. The [Agent guide](docs/AGENT-GUIDE.md) describes each tool's capabilities, refusals and limitations.
 
+**Checking sends and inserts.** Ask for a track’s send destinations and levels alongside its insert chain. Logician pairs grouped send knobs with their destinations on Logic Pro 13. A bypassed, unavailable plug-in can still occupy a slot. If the surface and Inspector disagree after a recheck, the plug-in browser refuses the change.
+
 ## Hearing, changes and verification
 
 **Hearing means rendered audio**, such as a bounce of a chorus, a track render or a before/after comparison. Logician returns local audio files and MCP audio content. Long renders may include only a short listening window; the agent can request another section. It does not itself judge the music.
