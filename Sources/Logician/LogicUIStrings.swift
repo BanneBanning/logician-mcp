@@ -216,6 +216,8 @@ enum LogicUIStrings {
         /// The transport strip. Read by `controlBarGroup()` and by the
         /// transport, tempo and playhead reads that hang off it.
         static let controlBar = "Control Bar"
+        static let toolbarMetronome = "Metronome"
+        static let transportDisplay = "Transport Display"
         /// Some builds publish the same group with only an `AXHelp`, which
         /// starts with this (note the different capitalisation — Logic's, not
         /// a slip). Read by the control-bar fallback in `AXTransport`.
