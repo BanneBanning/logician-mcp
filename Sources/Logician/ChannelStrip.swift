@@ -405,8 +405,40 @@ enum ChannelStrip {
         return above.max(by: { $0.y < $1.y })?.description
     }
 
+    /// Some Logic 13 layouts put empty send buttons between the destination
+    /// groups and their knobs. Restore adjacency only for unambiguous rows.
+    /// Preserve the relative order of all non-knob controls.
+    static func pairSparseSends(_ items: [StripChild]) -> [StripChild] {
+        guard items.contains(where: { $0.role == "AXButton" && $0.description == "send button" })
+        else { return items }
+        let groups = items.indices.filter {
+            let item = items[$0]
+            return item.role == "AXGroup" && item.slotKind == nil && item.y != 0
+                && !item.description.isEmpty && !item.description.contains("automation")
+        }
+        let knobs = items.indices.filter {
+            items[$0].role == "AXSlider" && items[$0].description == "send knob"
+        }
+        var pairs: [Int: Int] = [:]
+        for knob in knobs {
+            guard items[knob].y != 0 else { return items }
+            let matches = groups.filter { abs(items[$0].y - items[knob].y) < 6 }
+            guard matches.count == 1, let group = matches.first, pairs[group] == nil
+            else { return items }
+            pairs[group] = knob
+        }
+        guard !pairs.isEmpty else { return items }
+        var result: [StripChild] = []
+        for i in items.indices where !knobs.contains(i) {
+            result.append(items[i])
+            if let knob = pairs[i] { result.append(items[knob]) }
+        }
+        return result
+    }
+
     /// The whole reading, from the strip's children in AXChildren order.
-    static func read(children: [StripChild]) -> ChannelStripReading {
+    static func read(children original: [StripChild]) -> ChannelStripReading {
+        let children = pairSparseSends(original)
         var reading = ChannelStripReading()
         reading.childCount = children.count
 

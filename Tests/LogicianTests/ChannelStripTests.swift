@@ -7,6 +7,19 @@ import XCTest
 /// strip (`Drums`, a folder-stack main track that publishes seven children).
 /// A failure here is either a Logic change or a regression.
 final class ChannelStripTests: XCTestCase {
+    func testEmptySendRows() {
+        let gap = StripChild(role: "AXButton", description: "send button", y: 350)
+        let bus = StripChild(role: "AXGroup", description: "Bus 1", y: 371)
+        let knob = StripChild(role: "AXSlider", description: "send knob", value: "-19.9", y: 373)
+        let gain = StripChild(role: "AXGroup", description: "Gain", y: 290)
+        let result = ChannelStrip.read(children: [bus, gap, knob, gain])
+        XCTAssertEqual(result.plugins, ["Gain"])
+        XCTAssertEqual(result.sends, [ChannelStrip.Send(destination: "Bus 1", level: "-19.9")])
+        for ambiguous in [[bus, bus, gap, knob], [bus, gap, knob, knob]] {
+            XCTAssertEqual(ChannelStrip.pairSparseSends(ambiguous), ambiguous)
+        }
+    }
+
 
     // MARK: - Fixtures, in Logic's own AXChildren order
 

@@ -2,6 +2,8 @@
 
 ## 1.0.0 — unreleased
 
+- Match send knobs across empty send slots on Logic 13 so a bus is not counted as an insert.
+
 - Homebrew installs the project-template resource bundle alongside the executable.
   Installer guidance uses the supported setup steps, checks link failures, and
   refuses to replace an unrelated executable.
