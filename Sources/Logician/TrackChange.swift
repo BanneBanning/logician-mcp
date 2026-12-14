@@ -59,6 +59,19 @@ enum TrackChange {
         }
     }
 
+    /// A SELECT press is safe to retry only for a unique target and a
+    /// unique, unchanged prior selection we can address again on failure.
+    static func canRetrySelection(before: [Row], now: [Row], number: Int, name: String) -> Bool {
+        let prior = before.filter(\.selected)
+        guard prior.count == 1, let old = prior.first, old.number != number,
+              !old.name.isEmpty, !name.isEmpty, old.name != name,
+              now.filter(\.selected) == prior else { return false }
+        return [before, now].allSatisfy { rows in
+            rows.filter { $0.name == name }.map(\.number) == [number]
+                && rows.filter { $0.name == old.name }.map(\.number) == [old.number]
+        }
+    }
+
     // MARK: Creating
 
     /// The names `after` carries that `before` did not, counting OCCURRENCES:

@@ -2,6 +2,9 @@
 
 ## 1.0.0 — unreleased
 
+- Track selection works on Logic Pro 13.0.1 when the header group accepts a
+  selection without moving it. Logician reads the focus button’s help before
+  pressing it, verifies the result and can retry via Mackie Control.
 - Homebrew installs the project-template resource bundle alongside the executable.
   Installer guidance uses the supported setup steps, checks link failures, and
   refuses to replace an unrelated executable.

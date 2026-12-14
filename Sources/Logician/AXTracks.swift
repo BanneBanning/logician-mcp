@@ -281,36 +281,41 @@ extension LogicAccessibility {
         // must not leave the previous strip's name standing).
         MCUController.forgetChannelFocus()
 
-        var writeRoute = "ax_selected_children"
+        let selectionPath = expectedProjectPath ?? (try? projectDocumentPath())
+        var writeRoute = "has_focus_press"
         var landed = SelectionEvidence.headerNotSelected
-        let setStatus = AXUIElementSetAttributeValue(
-            group,
-            "AXSelectedChildren" as CFString,
-            [target.item] as CFArray
-        )
-        if setStatus == .success {
+        if pressHeaderFocus(target.item) {
             landed = pollSelectionVerified(target.item, name: target.name)
         }
         if !landed.isVerified {
-            // Fallback: press the header's "Has Focus" radio button.
-            writeRoute = "has_focus_press"
-            guard let focusButton = children(of: target.item).first(where: {
-                stringAttribute($0, kAXRoleAttribute as String) == "AXRadioButton"
-                    && stringAttribute($0, kAXDescriptionAttribute as String)
-                        == LogicUIStrings.Element.hasFocus
-            }) else {
-                throw LogicianError.writeFailed(
-                    "AXSelectedChildren returned AXError \(setStatus.rawValue) and no Has Focus button was found"
-                )
+            try verifyProjectPath(selectionPath)
+            writeRoute = "ax_selected_children"
+            if AXUIElementSetAttributeValue(
+                group, "AXSelectedChildren" as CFString, [target.item] as CFArray
+            ) == .success {
+                landed = pollSelectionVerified(target.item, name: target.name)
             }
-            let pressStatus = AXUIElementPerformAction(focusButton, kAXPressAction as CFString)
-            guard pressStatus == .success else {
-                throw LogicianError.writeFailed("AXPress on Has Focus returned AXError \(pressStatus.rawValue)")
+        }
+        if !landed.isVerified {
+            // Logic 13 can acknowledge both AX writes without moving.
+            try verifyProjectPath(selectionPath)
+            if let current = try? parsedTrackHeaders(),
+               TrackChange.canRetrySelection(
+                   before: rows,
+                   now: current.map { TrackChange.Row(number: $0.number, name: $0.name, selected: $0.selected) },
+                   number: target.number, name: target.name
+               ) {
+                writeRoute = "mcu_select"
+                landed = selectHeaderViaSurface(target, headers: current)
             }
-            landed = pollSelectionVerified(target.item, name: target.name)
-            guard landed.isVerified else {
-                let restored = restoreSelection(previous?.item, in: group)
+            if !landed.isVerified {
                 let actual = currentSelectionDescription()
+                MCUController.forgetChannelFocus()
+                try verifyProjectPath(selectionPath)
+                var restored = restoreSelection(previous?.item, in: group)
+                if !restored, writeRoute == "mcu_select", let previous, let current = try? parsedTrackHeaders() {
+                    restored = selectHeaderViaSurface(previous, headers: current).isVerified
+                }
                 throw LogicianError.selectionFailed(requested: target.name, actual: actual, restored: restored)
             }
         }
@@ -497,20 +502,58 @@ extension LogicAccessibility {
         return SelectionEvidence(verification: .notSelected, inspector: .shown)
     }
 
+    /// Logic 13.0.1 can acknowledge AXPress without changing selection.
+    /// Reading AXHelp on this exact radio button immediately before AXPress
+    /// made the move reproducible, including in the background. Reading the
+    /// parent help or button value did not. Never depend on the help text.
+    /// Success here only means dispatched. Callers must verify the result.
+    private func pressHeaderFocus(_ item: AXUIElement) -> Bool {
+        guard let button = children(of: item).first(where: {
+            stringAttribute($0, kAXRoleAttribute as String) == "AXRadioButton"
+                && stringAttribute($0, kAXDescriptionAttribute as String) == LogicUIStrings.Element.hasFocus
+        }) else { return false }
+        _ = attribute(button, kAXHelpAttribute as String)
+        return AXUIElementPerformAction(button, kAXPressAction as CFString) == .success
+    }
+
+    private func selectHeaderViaSurface(_ target: TrackHeader, headers: [TrackHeader]) -> SelectionEvidence {
+        guard headers.filter({ $0.name == target.name }).map(\.number) == [target.number],
+              let path = try? projectDocumentPath(),
+              let channel = try? MCUController.findChannel(trackName: target.name),
+              (try? projectDocumentPath()) == path,
+              let top = MCUController.freshStatus()?["lcd_top"] as? String,
+              MCUController.lcdAbbreviationPlausible(
+                  track: target.name, lcd: MCUController.lcdFields(top)[channel]
+              ), (try? MCUController.selectFoundChannel(channel)) == true else {
+            return .headerNotSelected
+        }
+        for _ in 0..<15 {
+            Thread.sleep(forTimeInterval: 0.1)
+            guard (try? projectDocumentPath()) == path,
+                  let rows = try? parsedTrackHeaders() else { break }
+            let selected = rows.filter(\.selected)
+            guard selected.count == 1, let row = selected.first,
+                  row.number == target.number, row.name == target.name else { continue }
+            let evidence = verifySelection(row.item, name: target.name)
+            if evidence.isVerified { return evidence }
+        }
+        return .headerNotSelected
+    }
+
     func restoreSelection(_ previousItem: AXUIElement?, in group: AXUIElement) -> Bool {
         guard let item = previousItem else { return false }
-        guard AXUIElementSetAttributeValue(
-            group,
-            "AXSelectedChildren" as CFString,
-            [item] as CFArray
-        ) == .success else { return false }
-        for _ in 0..<10 {
-            Thread.sleep(forTimeInterval: 0.1)
-            if stringAttribute(item, kAXSelectedAttribute as String) == "1" {
-                return true
+        func selected() -> Bool { stringAttribute(item, kAXSelectedAttribute as String) == "1" }
+        func waitForSelection() -> Bool {
+            for _ in 0..<10 {
+                Thread.sleep(forTimeInterval: 0.1)
+                if selected() { return true }
             }
+            return false
         }
-        return false
+        if selected() || (pressHeaderFocus(item) && waitForSelection()) { return true }
+        return AXUIElementSetAttributeValue(
+            group, "AXSelectedChildren" as CFString, [item] as CFArray
+        ) == .success && waitForSelection()
     }
 
     func currentSelectionDescription() -> String {
