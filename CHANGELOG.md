@@ -2,6 +2,9 @@
 
 ## 1.0.0 — unreleased
 
+- Regions are readable again on Logic Pro 13.0.1. One unreadable track lane no
+  longer hides every region in the project, and regions are filed under the track
+  they sit beside. Measured 2026-12-13 on one 125-track project.
 - Homebrew installs the project-template resource bundle alongside the executable.
   Installer guidance uses the supported setup steps, checks link failures, and
   refuses to replace an unrelated executable.

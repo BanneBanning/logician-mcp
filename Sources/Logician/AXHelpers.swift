@@ -989,7 +989,31 @@ extension LogicAccessibility {
     }
 
     func children(of element: AXUIElement) -> [AXUIElement] {
-        attribute(element, kAXChildrenAttribute as String) as? [AXUIElement] ?? []
+        var value: CFTypeRef?
+        let status = AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &value)
+        if status == .success { return value as? [AXUIElement] ?? [] }
+        // Logic Pro 13: one unserialisable child makes the whole
+        // bulk read answer kAXErrorFailure. Measured 2026-12-13: 6 of the 141
+        // lanes under "Tracks contents" do this, which hid the entire
+        // arrangement. The good children still answer one at a time.
+        guard status == .failure else { return [] }
+        return childrenOneByOne(of: element)
+    }
+
+    private func childrenOneByOne(of element: AXUIElement) -> [AXUIElement] {
+        var count: CFIndex = 0
+        guard AXUIElementGetAttributeValueCount(
+            element, kAXChildrenAttribute as CFString, &count
+        ) == .success, count > 0 else { return [] }
+        var result: [AXUIElement] = []
+        for index in 0..<count {
+            var slice: CFArray?
+            guard AXUIElementCopyAttributeValues(
+                element, kAXChildrenAttribute as CFString, index, 1, &slice
+            ) == .success, let child = (slice as? [AXUIElement])?.first else { continue }
+            result.append(child)
+        }
+        return result
     }
 
     /// One enumeration of `element`'s children with ONE `AXDescription` read

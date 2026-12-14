@@ -32,6 +32,19 @@ extension LogicAccessibility {
     /// excludes the Mixer), so the two could name different projects.
     func regionRows(in window: AXUIElement) -> [(number: Int, track: String, regions: [AXUIElement])] {
         var rows: [(Int, String, [AXUIElement])] = []
+        // Logic Pro 13: lanes that fail to serialise also shift
+        // the "Track N" DESCRIPTIONS of every lane after them (by 6 rows,
+        // measured 2026-12-13), while each lane's y and its regions stay true.
+        // So when the header column is readable a lane is named by the track
+        // header sharing its y, never by its own description.
+        var headerByY: [Int: String] = [:]
+        if let group = try? trackHeaderGroup(in: window) {
+            for item in trackHeaderItems(in: group) {
+                guard let frame = attribute(item, "AXFrame").flatMap(rectValue) else { continue }
+                headerByY[Int(frame.minY.rounded())] =
+                    stringAttribute(item, kAXDescriptionAttribute as String)
+            }
+        }
         walk(from: window, maximumDepth: AXDepth.trackRegionRow) { element in
             // ROLE FIRST, then the description. Measured 2026-09-02: this walk
             // visits 448 nodes and 22 of them are `AXLayoutArea`, so reading
@@ -42,7 +55,15 @@ extension LogicAccessibility {
             guard stringAttribute(element, kAXRoleAttribute as String) == "AXLayoutArea" else {
                 return .descend
             }
-            let description = stringAttribute(element, kAXDescriptionAttribute as String)
+            var description = stringAttribute(element, kAXDescriptionAttribute as String)
+            if !headerByY.isEmpty,
+               stringAttribute(element, "AXRoleDescription") == "Track Background" {
+                guard let frame = attribute(element, "AXFrame").flatMap(rectValue),
+                      let header = headerByY[Int(frame.minY.rounded())] else {
+                    return .skipChildren // the blank lane below the last track
+                }
+                description = header
+            }
             guard description.hasPrefix(LogicUIStrings.Format.trackDescriptionPrefix),
                   description.contains(LogicUIStrings.Format.openQuote) else {
                 return .descend
