@@ -4,6 +4,10 @@ import Foundation
 import LogicMCUBridge
 
 extension MCUController {
+    static func volumeReplayPassed(_ samples: [[String: Any]], expected: Int) -> Bool {
+        expected > 0 && samples.count == expected && samples.allSatisfy { $0["pass"] as? Bool == true }
+    }
+
     // MARK: Automation recording (Latch mode + timed absolute fader writes)
 
     /// Standard Mackie automation-mode buttons; they act on the selected track.
@@ -808,8 +812,15 @@ extension MCUController {
             report["transport_stop"] = verifyStop.payload
             appendWarning(verifyStop.warning, to: &report)
             _ = try? MCUBridge.send(.fader(channel: channel, value: originalFader))
-            let allPass = !samples.isEmpty && samples.allSatisfy { $0["pass"] as? Bool == true }
+            let allPass = volumeReplayPassed(samples, expected: sorted.count)
             report["verified"] = allPass
+            if !allPass {
+                // A completed Latch pass may have changed part of the lane.
+                // Never retry it automatically or describe it as confirmed.
+                report["success"] = false
+                report["state"] = "verification_failed"
+                report["error"] = "Volume automation replay did not confirm every point. Inspect the lane and check Logic Pro > Settings > Automation > Write Automation For > Volume before retrying. This setting affects all projects."
+            }
             var verification: [String: Any] = [
                 "samples": samples,
                 "note": "The range was replayed in Read mode and Logic's own motorized-fader echo sampled at each point (14-bit positions; tolerance 500 ≈ 1.5 dB near unity). The first point is sampled 0.25 s after its own moment, which the arming touch has already covered."

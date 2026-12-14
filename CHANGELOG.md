@@ -2,6 +2,9 @@
 
 ## 1.0.0 — unreleased
 
+- Volume automation replay failures now return an explicit failed result and point
+  to Logic's global volume-write preference; partial passes are never retried
+  automatically.
 - Homebrew installs the project-template resource bundle alongside the executable.
   Installer guidance uses the supported setup steps, checks link failures, and
   refuses to replace an unrelated executable.

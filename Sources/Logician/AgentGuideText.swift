@@ -343,6 +343,8 @@ Cost: roughly a second per sampled position plus ~0.5 s of setup, plus a few ms 
 
 ### `logic_record_automation`
 
+**Before writing volume**, check Logic Pro → Settings → Automation → Write Automation For → Volume. This global preference can prevent recording even when Latch engages and the fader moves. Ask before changing it. If verification fails, read the lane before any retry because the pass may have written only part of the curve.
+
 **The pass.** Calibrate the control near the working range, switch the track to Latch over the control surface, roll playback placing calibrated moves at each musical moment, return to Read, restore the original value, and verify by REPLAYING the range while sampling Logic's own echo at every point.
 
 **Cost**, measured 2026-09-02 on a 2-bar volume curve: 20.6 s with the playhead 38 bars away, of which 12.3 s is the range played through twice. `(bars + 1) × 2 × bar-seconds` is the floor, and the parking is charged for wherever you left the playhead. A volume curve also needs each distinct dB translated into an absolute fader position, which costs a converged write of ~5 s the first time that value is used; the taper map is cached per project and Logic build and cross-checked against the strip's own dB and fader echo before any of it is reused, so a repeated ride pays for one value or none (`calibration.source` says which, and a map that disagrees with the live pair is retired rather than trusted).
