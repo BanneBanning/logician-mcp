@@ -10,6 +10,15 @@ import XCTest
 /// map that would be worth ten seconds a call and worthless if it could be
 /// inherited by another Logic build or another project.
 final class AutomationPassTests: XCTestCase {
+    func testVolumeReplayRequiresEverySample() {
+        let match = ["pass": true]
+        XCTAssertTrue(MCUController.volumeReplayPassed([match, match], expected: 2))
+        XCTAssertFalse(MCUController.volumeReplayPassed([match, ["pass": false]], expected: 2))
+        XCTAssertFalse(MCUController.volumeReplayPassed([match], expected: 2))
+        XCTAssertFalse(MCUController.volumeReplayPassed([[:]], expected: 1))
+        XCTAssertFalse(MCUController.volumeReplayPassed([], expected: 0))
+    }
+
 
     // MARK: - The roll anchor
 
