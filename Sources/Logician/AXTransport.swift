@@ -41,11 +41,8 @@ extension LogicAccessibility {
             throw LogicianError.invalidArguments("tempo must be 5-990 BPM")
         }
         let bar = try controlBarGroup()
-        guard let inner = children(of: bar).first(where: {
-            stringAttribute($0, kAXDescriptionAttribute as String) == LogicUIStrings.Element.controlBar
-        }), let slider = children(of: inner).first(where: {
-            stringAttribute($0, kAXDescriptionAttribute as String) == LogicUIStrings.Element.tempo
-        }) else {
+        guard let inner = controlBarChild(bar, LogicUIStrings.Element.controlBar),
+              let slider = controlBarChild(inner, LogicUIStrings.Element.tempo) else {
             throw LogicianError.windowNotFound("Tempo slider in the control bar")
         }
         let goal = Double(Int(target.rounded()))
@@ -115,9 +112,7 @@ extension LogicAccessibility {
     /// no-side-effect read as the first attempt and falls back to the window.
     func projectTempoMode() -> ProjectTempoMode {
         guard let bar = try? controlBarGroup(),
-              let inner = children(of: bar).first(where: {
-                  stringAttribute($0, kAXDescriptionAttribute as String) == LogicUIStrings.Element.controlBar
-              }) else {
+              let inner = controlBarChild(bar, LogicUIStrings.Element.controlBar) else {
             return .absent
         }
         return projectTempoMode(inControlBar: inner)
@@ -188,9 +183,7 @@ extension LogicAccessibility {
     /// bar walk, none of `getTransport`'s document read.
     func controlBarTempo() -> Double? {
         guard let bar = try? controlBarGroup(),
-              let inner = children(of: bar).first(where: {
-                  stringAttribute($0, kAXDescriptionAttribute as String) == LogicUIStrings.Element.controlBar
-              }),
+              let inner = controlBarChild(bar, LogicUIStrings.Element.controlBar),
               let slider = children(of: inner).first(where: {
                   stringAttribute($0, kAXDescriptionAttribute as String) == LogicUIStrings.Element.tempo
               }) else { return nil }
@@ -335,7 +328,7 @@ extension LogicAccessibility {
         // stays as the fallback for the day that stops being true.
         reading.projectDocument = documentPath(of: window) ?? (try? projectDocumentPath())
 
-        let barChildren = describedChildren(of: bar)
+        let barChildren = controlBarItems(bar)
         func checkbox(_ description: String) -> Bool? {
             barChildren[description].map {
                 stringAttribute($0, kAXValueAttribute as String) == "1"
@@ -1159,6 +1152,12 @@ extension LogicAccessibility {
     /// window list a second time to get it — `projectWindow()` filters on
     /// `documentPath(of:) != nil` and then throws the path away.
     func controlBarGroup(in mainWindow: AXUIElement) throws -> AXUIElement {
+        // Logic Pro 13.0.1 (English, 2026-12-13) also exposes a Control Bar
+        // group for customization. The live controls are on the window toolbar.
+        if let toolbar = children(of: mainWindow).first(where: {
+            stringAttribute($0, kAXRoleAttribute as String) == kAXToolbarRole as String
+                && stringAttribute($0, kAXDescriptionAttribute as String) == LogicUIStrings.Element.controlBar
+        }) { return toolbar }
         let bar = firstDescendant(of: mainWindow, maximumDepth: AXDepth.controlBar) { element in
             stringAttribute(element, kAXRoleAttribute as String) == "AXGroup"
                 && stringAttribute(element, kAXDescriptionAttribute as String)
@@ -1172,16 +1171,39 @@ extension LogicAccessibility {
         return group
     }
 
-    func controlBarChild(_ bar: AXUIElement, _ description: String) -> AXUIElement? {
-        children(of: bar).first {
-            stringAttribute($0, kAXDescriptionAttribute as String) == description
+    /// Logic 13 wraps individual toolbar items in unnamed groups. Unwrap
+    /// only that layer, keeping direct buttons and the LCD subtree intact.
+    private func controlBarItems(_ bar: AXUIElement) -> DescribedChildren {
+        guard stringAttribute(bar, kAXRoleAttribute as String) == kAXToolbarRole as String else {
+            return describedChildren(of: bar)
         }
+        let items = children(of: bar).flatMap { item -> [AXUIElement] in
+            if stringAttribute(item, kAXRoleAttribute as String) == kAXGroupRole as String,
+               stringAttribute(item, kAXDescriptionAttribute as String).isEmpty {
+                return children(of: item)
+            }
+            return [item]
+        }
+        var index: [String: AXUIElement] = [:]
+        for item in items {
+            let name = stringAttribute(item, kAXDescriptionAttribute as String)
+            let key: String
+            switch name {
+            case LogicUIStrings.Element.transportDisplay: key = LogicUIStrings.Element.controlBar
+            case LogicUIStrings.Element.toolbarMetronome: key = LogicUIStrings.Element.metronomeButton
+            default: key = name
+            }
+            if !key.isEmpty, index[key] == nil { index[key] = item }
+        }
+        return DescribedChildren(all: items, byDescription: index)
+    }
+
+    func controlBarChild(_ bar: AXUIElement, _ description: String) -> AXUIElement? {
+        controlBarItems(bar)[description]
     }
 
     func playheadGroup(in controlBar: AXUIElement) -> AXUIElement? {
-        guard let inner = children(of: controlBar).first(where: {
-            stringAttribute($0, kAXDescriptionAttribute as String) == LogicUIStrings.Element.controlBar
-        }) else { return nil }
+        guard let inner = controlBarChild(controlBar, LogicUIStrings.Element.controlBar) else { return nil }
         return children(of: inner).first {
             stringAttribute($0, kAXDescriptionAttribute as String)
                 == LogicUIStrings.Element.playheadPosition

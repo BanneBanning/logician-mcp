@@ -2,6 +2,10 @@
 
 ## 1.0.0 — unreleased
 
+- Restore transport readback and playhead navigation on Logic Pro 13.0.1.
+  Read the window toolbar and its wrapped Transport Display while retaining
+  the older Control Bar group lookup.
+
 - Homebrew installs the project-template resource bundle alongside the executable.
   Installer guidance uses the supported setup steps, checks link failures, and
   refuses to replace an unrelated executable.
