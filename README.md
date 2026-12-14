@@ -67,6 +67,8 @@ Both the **client's audio forwarding** and the **model's audio understanding** m
 
 Logician reports what it could confirm from Logic's displays and controls. Verification has a specific scope for each tool; some results are partial or unverified, and a parameter readback does not establish that a mix sounds better. Rollback is attempted only where supported. Complex edits may need Logic's Undo, and some changes cannot be automatically undone.
 
+**Track selection on Logic Pro 13.** Ask the agent to select a track and confirm its name and number before editing. Logician checks the selected header and, when visible, the Inspector. If Accessibility leaves the selection unchanged, Logician can retry through Mackie Control for an unambiguous target.
+
 Approval is handled by your conversation and client permissions, so configure those before enabling changes. Save only occurs when a requested operation allows it. Use a duplicate for experiments, and avoid simultaneous edits in Logic while the agent is working.
 
 ## Local operation and privacy
