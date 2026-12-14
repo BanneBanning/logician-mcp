@@ -49,27 +49,48 @@ extension MCUController {
     /// necessary: the SELECT LED can be right while the PL view is not.
     @discardableResult
     static func verifyPluginListStrip(
-        inserts: [String], logic: LogicAccessibility, trackName: String
+        inserts: inout [String], logic: LogicAccessibility, trackName: String
     ) throws -> String {
         let axNames = (try? logic.insertPluginNames(trackName: trackName)) ?? []
-        switch pluginListAgreesWithAX(mcuCells: inserts, axNames: axNames) {
-        case true?:
-            return "ax_insert_list"
-        case false?:
+        func agrees(_ cells: [String]) -> Bool? {
+            let placeholder = MCULCDStrings.bypassMarker + MCULCDStrings.emptySlot
+            if cells.contains(placeholder) {
+                guard let strip = try? logic.inspectorStrip(named: trackName) else { return false }
+                let slots = logic.insertSlots(of: strip)
+                guard slots.map(\.name) == axNames else { return false }
+                return confirmsBypassedPlaceholder(
+                    cells: cells, names: axNames, bypassed: slots.map(\.bypassed)
+                )
+            }
+            return pluginListAgreesWithAX(mcuCells: cells, axNames: axNames)
+        }
+        let initial = agrees(inserts)
+        if initial == false {
+            // A strip-name banner can outlive the first quiet interval.
+            // Only use a new row if it passes the full proof. The caller must
+            // also compute the empty/removal slot from that same row.
+            let banner = inserts.contains { browseCellIsStripBanner($0, trackName: trackName) }
+            let deadline = Date().addingTimeInterval(banner ? 2.5 : 0.5)
+            while Date() < deadline {
+                guard let fresh = settledInsertCells(previous: inserts) else { break }
+                inserts = fresh
+                if agrees(fresh) == true { return "ax_insert_list" }
+            }
             exitToPan()
             throw LogicianError.verificationFailed(
                 requested: "the control surface's plug-in list to be '\(trackName)'s",
                 actual: "it shows [\(inserts.filter { !$0.isEmpty && $0 != MCULCDStrings.emptySlot }.joined(separator: ", "))]"
                     + " while Accessibility reads [\(axNames.joined(separator: ", "))] on that strip"
-                    + " — the PL view is pointed at another channel (a SELECT press on an already-lit"
-                    + " strip is a no-op; select a different strip and come back). Nothing was written",
+                    + " — the insert list could not be verified. Nothing was written",
                 restored: true
             )
-        case nil:
+        }
+        if initial == nil {
             // No inspector shows this strip, so there is nothing to compare
             // against — never a reason to refuse a working operation.
             return "unavailable"
         }
+        return "ax_insert_list"
     }
 
     // MARK: What a browse that found nothing has to say for itself
@@ -212,9 +233,9 @@ extension MCUController {
         // Prove the surface is pointed at the intended strip BEFORE the view
         // that cannot name it is entered (see selectChannelVerified).
         try selectChannelVerified(channel: channel, expectedName: trackName)
-        guard let inserts = try pluginInsertNames() else { return nil }
+        guard var inserts = try pluginInsertNames() else { return nil }
         let listEvidence = try verifyPluginListStrip(
-            inserts: inserts, logic: logic, trackName: trackName
+            inserts: &inserts, logic: logic, trackName: trackName
         )
         guard let emptyIndex = inserts.firstIndex(where: {
             $0.isEmpty || $0 == MCULCDStrings.emptySlot
@@ -842,9 +863,9 @@ extension MCUController {
             return nil
         }
         try selectChannelVerified(channel: channel, expectedName: trackName)
-        guard let inserts = try pluginInsertNames() else { return nil }
+        guard var inserts = try pluginInsertNames() else { return nil }
         let listEvidence = try verifyPluginListStrip(
-            inserts: inserts, logic: logic, trackName: trackName
+            inserts: &inserts, logic: logic, trackName: trackName
         )
         // The channel strip inspector, not the MCU plugin-list view: a
         // refusal's "Available inserts" is read off THIS, never off `inserts`
